@@ -59,6 +59,11 @@ Please be extra clear and patient with:
   them.
 - **Reading results critically:** a single-seed result, or the best of many
   noisy numbers, can look better than it is.
+- **Version control and software fundamentals.** I'm new to git and to
+  software engineering practice (project structure, modules, environments,
+  testing, naming). Go slowly in these areas and explain each command before I
+  run it. Don't assume I know what a branch, staging area, or detached HEAD
+  is.
 
 ## 4. Where I'm strong (use this)
 
@@ -195,6 +200,20 @@ CherryBlossoms/
 - Commit small and often, with clear messages. Ask me before committing
   large data files; tell me what should go in `.gitignore`.
 - Do not rewrite history or force-push without asking.
+- Check on my version control hygiene regularly, without waiting for me to
+  ask. At the start and end of each session, run `git status` and tell me:
+  uncommitted changes, files that should be ignored, duplicated or `_copy`
+  files, dated file names that git history should replace, and large files
+  about to be committed.
+- If I've gone a long time without committing, or a commit mixes unrelated
+  changes, say so and suggest how to split or write it.
+- Before any risky git command (`reset --hard`, `checkout`/`switch` away from
+  uncommitted work, `rebase`, `push --force`), explain what it does and what
+  could be lost, and wait for my OK.
+- Suggest a commit message that says what changed and why, and show me how to
+  recover an earlier version when it's relevant.
+- If something looks wrong with my project organization, tell me directly
+  and kindly. I would rather be corrected than have mess pile up.
 
 ## 10. Before you start any task
 
