@@ -152,6 +152,24 @@ CherryBlossoms/
 - If you realize an earlier statement was wrong, say so plainly and
   correct it.
 
+**Output provenance (every saved output must be traceable)**
+- Every file written to `data/OUTPUTS/` (CSV logs, figures, saved models, maps)
+  must carry its own record of how it was made. Do not save an output without it.
+- Record at least: date, code version (`git rev-parse --short HEAD`, and say
+  if the working tree had uncommitted changes), data file used, split
+  (method and `random_state`), track (retrospective or forecast), `cutoff_doy`,
+  `features`, `normalization`, model and hyperparameters, seed(s), and the
+  metric with its split (e.g. validation MAE in days).
+- Results CSVs: put the settings in columns, one row per run, plus `date` and
+  `code_version` columns. This already holds for `features`, `normalization`,
+  `cutoff_doy`, `alpha`, `architecture` and `random_state`.
+- Figures: put the key conditions in the title or caption (model, features,
+  cutoff, seeds, split), so the image is understandable on its own.
+- Anything else (saved models, arrays, tables): write a sidecar file with the
+  same name plus `.meta.json` listing the fields above.
+- If a condition is unknown, write "unknown". Never leave it blank or guess.
+- Never overwrite an existing output. Use a new name or a dated suffix.
+
 ## 8. Code conventions
 
 - `station` is a string everywhere. When joining tables, convert integer
