@@ -1,0 +1,19 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Jupyter and macOS
+.ipynb_checkpoints/
+.DS_Store
+
+# Large raw data
+literature/
+
+literature/

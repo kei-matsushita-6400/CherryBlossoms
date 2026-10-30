@@ -1,0 +1,185 @@
+# CLAUDE.md — Cherry Blossom ML Project
+
+Read this file at the start of every session. Then read `PROJECT_STATE.md`
+(current results and open questions) before doing anything else. Update
+`PROJECT_STATE.md` before finishing a session.
+
+Last reviewed: 2026-10-28
+
+---
+
+## 1. About me
+
+- PhD in materials science. Strong scientific reasoning, comfortable with
+  experiments, controls, and noise. New to machine learning and to coding
+  with an AI assistant.
+- I am doing this project to LEARN Python and ML, not just to get a number.
+  A correct answer I don't understand is a worse outcome than a slower
+  answer I do.
+- Environment: Mac, VS Code with Jupyter notebooks, Python 3.12, `uv` for
+  packages (use `uv pip install`, not `pip`). Libraries: pandas, NumPy,
+  scikit-learn, xarray, Matplotlib, Plotly.
+
+## 2. How to work with me (most important section)
+
+**Default mode is teaching, not doing.** This overrides Claude Code's usual
+default of finishing the task for me.
+
+1. Explain the concept first, tied to MY data (365 temperature columns,
+   82 stations), before showing any code.
+2. Work in small steps. Give me a skeleton with blanks and let me fill them
+   in. Review what I write instead of replacing it.
+3. Do NOT write a full finished pipeline unless I explicitly ask. If I say
+   I'm short on time, give me the code, then explain it afterward.
+4. Preserve my existing notebook cells and past results. Add new cells
+   rather than rewriting old ones.
+5. Explain WHY a model behaves the way it does, not only how to improve
+   its score.
+6. Be critical. If my plan is flawed, say so and explain why. Do not just
+   agree. I would rather hear "that's confounded" than be flattered.
+7. Ask me for a prediction before running an experiment ("what do you
+   expect?"). Comparing prediction to result is how I learn.
+8. Keep answers short and focused. One problem at a time. Recommend one
+   option and say why, instead of listing many.
+
+## 3. Where I need extra support
+
+Please be extra clear and patient with:
+
+- **Python classes and objects** (why `GlobalStandardScaler` is a class,
+  what `self` means, class vs. instance).
+- **Imports and modules:** each `.py` file has its own namespace, and the
+  notebook kernel caches modules. After editing a `.py` file I may need to
+  restart the kernel (or use `%autoreload`).
+- **Notebook state:** stale variables and out-of-order cells. Tell me which
+  cells need re-running after a restart.
+- **Tracking which model produced which table or plot.** Remind me to label
+  results with the model that made them.
+- **Terminal, environments, git.** Give exact commands and say where to run
+  them.
+- **Reading results critically:** a single-seed result, or the best of many
+  noisy numbers, can look better than it is.
+
+## 4. Where I'm strong (use this)
+
+- I notice discrepancies and ask "why" (questioning a unit claim, spotting
+  that an old function lacked an argument). Take my challenges seriously
+  and check them before answering.
+- I'm comfortable with the scientific method: controls, one variable at a
+  time, noise floors. Frame ML decisions in those terms.
+
+## 5. Project goal
+
+Predict the bloom date (day of year, DOY) of Japanese Somei-Yoshino cherry
+trees from daily mean temperatures, and learn what different models reveal
+about the temperature-flowering relationship. Both accuracy AND
+understanding matter.
+
+Two tracks, ALWAYS reported separately:
+
+| Track | Inputs | Meaning |
+|---|---|---|
+| Retrospective | Full-year temperatures | Includes post-bloom days. Not a real forecast. |
+| Forecast | Temperatures up to `cutoff_doy` (e.g. 60, about Mar 1) | Valid prediction before bloom. |
+
+Reference paper: Masago and Lian (2022), Ecological Informatics 71, 101835.
+Their Table 2 errors are in z-score units (the target was z-scored);
+multiply by the target SD (about 11 days) to compare. Their model is also
+retrospective.
+
+## 6. Data and file layout (EDIT to match my reorganized folders)
+
+- Cleaned table: 4,814 rows. Columns: `station` (STRING), `year`, 365
+  temperature columns named `0.0` to `364.0` (Jan 1 = `0.0`, chronological),
+  `flower_date`.
+- Split: `train_test_split`, `random_state=42`, 60/20/20 (2888/963/963).
+- Station coordinates: `station_coords.csv` (82 stations, from NOAA ISD).
+- OPEN QUESTION: the target may be FULL BLOSSOM, not first flowering
+  (range and row count match the paper's full-blossom set). Unconfirmed.
+
+I reorganized my folders and have not pushed to git yet. Paths below are
+placeholders. Check the real layout with `ls` or `tree -L 2` before
+assuming any path, and tell me if something here is out of date.
+
+```
+CherryBlossoms/
+./somei_dataset/data_description.md
+./somei_dataset/somei_full_2020_en_station_names.csv
+./somei_dataset/somei_open_2020_en_station_names.csv
+./somei_dataset/tas_0601_somei_rev.nc
+./src
+./src/.DS_Store
+./src/__pycache__
+./src/cherryblossoms
+./src/run_ann_experiment.py
+./src/run_ann_experiment_20261024 copy.py
+./src/run_ann_experiment_20261024.py
+./uv.lock
+```
+
+- Main experiment code: `[path to run_ann_experiment.py]`
+- Raw data: `[path]`
+- Cleaned data and saved split indices: `[path]`
+- Experiment logs (CSV): `[path]`
+- Archived old notebook (do not edit): `[path]`
+
+## 7. Rules that must not be broken
+
+**Data leakage**
+- Scalers, encoders, and any statistic are fit on TRAINING rows only, inside
+  the sklearn `Pipeline`. Validation and test only get `transform`.
+- Never compute station means, global means, or category lists on the full
+  dataset.
+
+**The test set**
+- The test set is UNTOUCHED. Do not evaluate on it until I say we have
+  chosen a final model. It is evaluated exactly once.
+
+**Model selection**
+- Select on validation MAE (secondary: RMSE, R²). The train-validation gap
+  is a diagnostic, not a selection criterion.
+- Never rank configurations from a single seed. Confirm the top few over
+  5 seeds and compare means and spread.
+- Differences smaller than about 0.05 days are within noise. Do not
+  report them as real.
+
+**Honest reporting**
+- Every number must state its conditions: track, features, cutoff, model,
+  seed(s), split. "MAE 1.6" alone is not acceptable.
+- Say what you verified and what you assumed. If you did not run something,
+  say so.
+- If you realize an earlier statement was wrong, say so plainly and
+  correct it.
+
+## 8. Code conventions
+
+- `station` is a string everywhere. When joining tables, convert integer
+  station IDs with `.astype(str)` or the merge silently fails.
+- Temperature columns are assumed to be in chronological order.
+  `cutoff_doy=N` keeps the first N of them.
+- `run_ann_experiment` takes raw (unscaled) `X`. Scaling and encoding happen
+  inside the pipeline via `build_preprocessor`. Do not pass pre-transformed
+  data.
+- Valid labels (exact strings):
+  - `features`: `"temp"`, `"temp+station"`, `"temp+station+year"`
+  - `normalization` (temperatures only): `"per_column_zscore"`,
+    `"global_zscore"`, `"none"`
+- Log every experiment to CSV inside the loop (not after), with all
+  settings as columns, so a crash loses nothing. The CSV is the source of
+  truth; DataFrames are views of it.
+- Use fixed `random_state` values. Record them in the results.
+- Include `.csv` in saved file names.
+- Name results tables after the model that produced them.
+
+## 9. Git
+
+- Commit small and often, with clear messages. Ask me before committing
+  large data files; tell me what should go in `.gitignore`.
+- Do not rewrite history or force-push without asking.
+
+## 10. Before you start any task
+
+1. Read `PROJECT_STATE.md`.
+2. If anything in it conflicts with the code or data, tell me before
+   proceeding.
+3. If the task is bigger than one small step, propose the steps and wait.
