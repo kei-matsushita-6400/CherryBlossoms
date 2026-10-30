@@ -117,11 +117,12 @@ CherryBlossoms/
 ./uv.lock
 ```
 
-- Main experiment code: `[path to run_ann_experiment.py]`
-- Raw data: `[path]`
-- Cleaned data and saved split indices: `[path]`
-- Experiment logs (CSV): `[path]`
-- Archived old notebook (do not edit): `[path]`
+- Main experiment code: `src/run_ann_experiment.py`
+- Raw data: `data/RAW DATA/` (includes the NetCDF and station_coords.csv)
+- Cleaned data: `data/PROCESSED DATA/` (main table: `merged_cleaned_df_20261021.csv`; split is recreated with random_state=42, no saved index files yet)
+- Experiment logs (CSV): `data/OUTPUTS/`
+- Old versions (reference only): `archive/` and `notebooks/01_Dataprep_ARCHIVE20261019.ipynb`
+- Never import from or edit `archive/`. The only live experiment code is `src/run_ann_experiment.py`.
 
 ## 7. Rules that must not be broken
 

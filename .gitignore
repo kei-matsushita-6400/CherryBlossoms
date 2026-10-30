@@ -13,7 +13,5 @@ wheels/
 .ipynb_checkpoints/
 .DS_Store
 
-# Large raw data
-literature/
-
+# Copyrighted papers
 literature/
