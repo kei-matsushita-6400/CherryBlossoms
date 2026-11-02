@@ -1,0 +1,20 @@
+{
+  "file": "merged_cleaned_coords_20261029.csv",
+  "date": "2026-10-29",
+  "code_version": "6edef1a",
+  "working_tree_dirty": true,
+  "made_by": "notebooks/03_ANN_testing.ipynb, section 1",
+  "inputs": [
+    "data/PROCESSED DATA/merged_cleaned_df_20261021.csv",
+    "data/RAW DATA/station_coords.csv"
+  ],
+  "method": "lat/lon added per station with Series.map (row order and index preserved); no other changes",
+  "shape": [
+    4814,
+    370
+  ],
+  "columns": "row_id (index), station (str), year, lat, lon, 0.0..364.0 (daily mean temp, day 0 = June 1 of the PREVIOUS year, day 364 = May 31 of `year`; Jan 1 = day 214; leap days removed), flower_date (DOY)",
+  "target": "full bloom DOY (matches somei_full_2020 exactly, 4814/4814 rows)",
+  "coords_source": "NOAA ISD isd-history, USAF = '47' + obs_ID + '0' (notebook 02)",
+  "split": "not applied; recreate with train_test_split 60/20/20, random_state=42"
+}

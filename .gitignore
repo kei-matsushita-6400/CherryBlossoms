@@ -15,3 +15,7 @@ wheels/
 
 # Copyrighted papers
 literature/
+
+# Large derived data: rebuilt by notebooks/03_ANN_testing.ipynb section 1.
+# The small .meta.json sidecar IS tracked (it records how the file was made).
+data/PROCESSED DATA/merged_cleaned_coords_*.csv
