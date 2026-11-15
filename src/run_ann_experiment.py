@@ -1,15 +1,21 @@
 """
-run_ann_experiment_20261024.py
-==============================
+run_ann_experiment.py
+=====================
 Experiment runner for the Cherry Blossom ML project (v3: feature sets + cutoff).
 
 INPUT DATA EXPECTED
 -------------------
 X: a DataFrame with columns 'station' (string), 'year' (number), and the
-   365 daily temperature columns in chronological order (column '0.0' is
-   Jan 1). Pass RAW, unscaled X. All scaling and encoding happens inside
-   the Pipeline and is fit on training rows only.
-y: flowering date (DOY), as a Series or array (raveled inside).
+   365 daily temperature columns in chronological order. Column '0.0' is
+   JUNE 1 OF THE PREVIOUS YEAR and '364.0' is May 31 of `year` (leap days
+   removed), so Jan 1 = day 214 and Mar 1 = day 273.
+   Every column except 'station' and 'year' is treated as a temperature:
+   drop 'lat', 'lon' and any other extra column first.
+   Pass RAW, unscaled X. All scaling and encoding happens inside the
+   Pipeline and is fit on training rows only.
+y: full-bloom date as a calendar DOY (Jan 1 = 1), as a Series or array
+   (raveled inside). Note: a different day count from the temperature
+   columns (temperature day = calendar DOY + 213 in non-leap years).
 
 CONTENTS
 --------
@@ -31,10 +37,14 @@ Year always gets a StandardScaler; station is one-hot (no scaling).
 
 CUTOFF
 ------
-cutoff_doy=N keeps only the first N temperature columns (days 0..N-1).
-365 means no cutoff (retrospective, uses the whole year). Earliest bloom
-in the data is day 79, so cutoff_doy=60 (about Mar 1) is a safe forecast
-cutoff. A mid-May cutoff (about 135) would include post-bloom days.
+cutoff_doy=N keeps only the first N temperature columns (days 0..N-1),
+counted from June 1 of the previous year. Despite the name, N is NOT a
+calendar DOY.
+    365  retrospective track: Jun 1 - May 31, includes post-bloom days
+    273  forecast track: Jun 1 - Feb 28, predict on Mar 1. The earliest
+         bloom in the data is calendar DOY 79 (Mar 20) = day 292.
+    60   old label: Jun 1 - Jul 30 of the previous year (summer only),
+         NOT "about Mar 1" as an earlier version of this docstring said.
 
 NOTES
 -----
