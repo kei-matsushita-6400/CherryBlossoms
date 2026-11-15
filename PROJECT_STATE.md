@@ -1,5 +1,5 @@
 # Cherry Blossom Project: Current State
-Updated: 2026-11-02
+Updated: 2026-11-15
 
 ## CRITICAL: how days are counted (found 2026-10-29)
 - **Temperature day 0 is June 1 of the PREVIOUS year, not Jan 1.** Column `0.0` = June 1 (year-1), `364.0` = May 31 (year). Leap days removed. Source: `data/RAW DATA/data_description.md`, and the data agrees (coldest column = 246, about Feb 2; warmest = 62, about Aug 2).
@@ -42,6 +42,8 @@ All progress thusfar on ANN, but want to attempt gradient boosted decision trees
 
 All results above use per_column_zscore, validation set, split random_state=42. "Full-year" rows have no CSV in `data/OUTPUTS/` (untraceable).
 
+**Cutoff-273 results are now clean and reproducible (2026-11-15).** Notebook 03 section 14 re-ran all three cutoff-273 experiments (375 fits) from commit `540ebc9` with a clean working tree, into `*_clean_20261115.csv`. Every val MAE and iteration count matches the old `working_tree_dirty=True` CSVs exactly (max difference 0.00e+00 days). Cite the `_clean_20261115` files from now on; the old ones are kept for history.
+
 ## Decisions
 - Station is one-hot encoded. It improves MAE by about 0.28 days. Year adds nothing detectable (0.008), so it is excluded.
 - Alpha around 100 mattered far more than per-column vs global scaling.
@@ -52,8 +54,9 @@ All results above use per_column_zscore, validation set, split random_state=42. 
 ## Known problems / unverified
 - Cutoff-60 seed confirmation is done (seeds 0-4, see table). The top 4 are within ~0.07 days of each other: no clear winner.
 - Cutoff 273 top configurations are tied, and were selected on this validation set, so their means are slightly optimistic. (64,) α30 hit `max_iter` in 3 of 5 temp+station runs: not fully converged.
-- The temp-only grid was run by a script executing notebook 03's cells, while the notebook had unsaved edits. Its Part 3 cell still has to be pasted into the notebook. All cutoff-273 CSVs have `working_tree_dirty=True`.
-- `src/run_ann_experiment.py` docstring still says column `0.0` is Jan 1 and cutoff 60 is about Mar 1. Both wrong.
+- RESOLVED 2026-11-15: dirty cutoff-273 CSVs (clean re-run reproduces them exactly, see above); Part 3 cell is in the notebook; `run_ann_experiment.py` docstring fixed (day 0 = June 1, cutoff 60 = Jun 1–Jul 30).
+- Architecture: at each architecture's best alpha, all 5 tested architectures are tied (temp-only: 2.23–2.32). Deeper nets need larger alpha and have larger seed SD (64,64,64: 0.10 vs ~0.03). "Fewer layers is better" is NOT supported; preferring one layer is a parsimony choice.
+- All selection so far is on ONE validation split (rs=42). Seeds measure init noise only, not which rows landed in validation.
 - Tail errors only measured on the full-year model.
 - The paper's MAE is in z-units. Converted by multiplying by the target SD (11.0 days), about 1.7-1.9 days.
 
@@ -62,6 +65,15 @@ All results above use per_column_zscore, validation set, split random_state=42. 
 - Linear Regression 2.775 (old 4,921-row split)
 
 ## Next steps
+**Decision 2026-11-15: freeze the ANN and ship a v1.** Further architecture/alpha/seed tuning works below the 0.05-day noise floor. Plan:
+1. ~~Clean-up for reproducibility~~ (done 2026-11-15)
+2. Robustness: 5 train/val re-splits (test rows fixed and untouched) on (128,) α30 and (64,64,64) α100. Your prediction (2026-11-15): the MAE will vary more between splits for the deeper architecture.
+3. Choose the final model; evaluate the test set once (your call).
+4. Per-station test errors (feeds the map).
+5. Summary notebook. 6. Website with a map of Japan. GBDT/RF = v2.
+Before going public: check JMA data redistribution terms; don't commit the NetCDF.
+
+Older ideas, now parked:
 1. Add a `temp+latlon` feature label to `run_ann_experiment` and compare it with temp+station at cutoff 273, on its own grid (can 2 numbers replace 82 one-hots?). Finish section 12 of notebook 03 and commit it first. (An earlier feature run with settings borrowed from cutoff 60 is in `ann_featuresets_top5_cutoff273_seeds0-4_20261030.csv`; made from uncommitted notebook code.)
 2. Tail analysis on the winner
 3. Optuna on the cutoff-273 track
