@@ -4,7 +4,7 @@ Read this file at the start of every session. Then read `PROJECT_STATE.md`
 (current results and open questions) before doing anything else. Update
 `PROJECT_STATE.md` before finishing a session.
 
-Last reviewed: 2026-10-28
+Last reviewed: 2026-10-30
 
 ---
 
@@ -84,8 +84,12 @@ Two tracks, ALWAYS reported separately:
 
 | Track | Inputs | Meaning |
 |---|---|---|
-| Retrospective | Full-year temperatures | Includes post-bloom days. Not a real forecast. |
-| Forecast | Temperatures up to `cutoff_doy` (e.g. 60, about Mar 1) | Valid prediction before bloom. |
+| Retrospective | All 365 days (`cutoff_doy=365`): June 1 of previous year – May 31 | Includes post-bloom days. Not a real forecast. |
+| Forecast | `cutoff_doy=273`: June 1 of previous year – Feb 28 (predict on Mar 1) | Valid prediction before bloom (earliest bloom is Mar 20 = day 292). |
+
+Old results labelled "cutoff 60" used June 1 – July 30 of the previous
+year (summer only), NOT "up to Mar 1". Always write the date range next to
+a cutoff, e.g. "cutoff 273 (Jun 1–Feb 28)".
 
 Reference paper: Masago and Lian (2022), Ecological Informatics 71, 101835.
 Their Table 2 errors are in z-score units (the target was z-scored);
@@ -94,13 +98,19 @@ retrospective.
 
 ## 6. Data and file layout (EDIT to match my reorganized folders)
 
-- Cleaned table: 4,814 rows. Columns: `station` (STRING), `year`, 365
-  temperature columns named `0.0` to `364.0` (Jan 1 = `0.0`, chronological),
-  `flower_date`.
+- Starting table for all runs: `merged_cleaned_coords_20261029.csv`
+  (4,814 rows). Columns: `row_id` (index), `station` (STRING), `year`,
+  `lat`, `lon`, 365 temperature columns `0.0` to `364.0`, `flower_date`.
+- **DAY 0 IS JUNE 1 OF THE PREVIOUS YEAR, NOT JAN 1.** Column `0.0` =
+  June 1 (year-1), `364.0` = May 31 (year), leap days removed
+  (`data/RAW DATA/data_description.md`). Jan 1 = day 214, Mar 1 = day 273.
+  Temperature day = calendar DOY + 213 (non-leap years).
+- **Target = FULL BLOOM DOY (confirmed).** `flower_date` matches
+  `somei_full_2020_en_station_names.csv` in all 4,814 rows (first-flowering
+  file: 0 rows). It is a calendar DOY (Jan 1 = 1), unlike the temperature
+  day index.
 - Split: `train_test_split`, `random_state=42`, 60/20/20 (2888/963/963).
 - Station coordinates: `station_coords.csv` (82 stations, from NOAA ISD).
-- OPEN QUESTION: the target may be FULL BLOSSOM, not first flowering
-  (range and row count match the paper's full-blossom set). Unconfirmed.
 
 I reorganized my folders and have not pushed to git yet. Paths below are
 placeholders. Check the real layout with `ls` or `tree -L 2` before
@@ -124,7 +134,7 @@ CherryBlossoms/
 
 - Main experiment code: `src/run_ann_experiment.py`
 - Raw data: `data/RAW DATA/` (includes the NetCDF and station_coords.csv)
-- Cleaned data: `data/PROCESSED DATA/` (main table: `merged_cleaned_df_20261021.csv`; split is recreated with random_state=42, no saved index files yet)
+- Cleaned data: `data/PROCESSED DATA/` (main table: `merged_cleaned_coords_20261029.csv`, built from `merged_cleaned_df_20261021.csv` + `station_coords.csv`; split is recreated with random_state=42, no saved index files yet)
 - Experiment logs (CSV): `data/OUTPUTS/`
 - Old versions (reference only): `archive/` and `notebooks/01_Dataprep_ARCHIVE20261019.ipynb`
 - Never import from or edit `archive/`. The only live experiment code is `src/run_ann_experiment.py`.
@@ -179,8 +189,13 @@ CherryBlossoms/
 
 - `station` is a string everywhere. When joining tables, convert integer
   station IDs with `.astype(str)` or the merge silently fails.
-- Temperature columns are assumed to be in chronological order.
-  `cutoff_doy=N` keeps the first N of them.
+- Temperature columns are in chronological order starting June 1 of the
+  previous year. `cutoff_doy=N` keeps the first N of them (days 0..N-1).
+  Despite its name, `cutoff_doy` is NOT a calendar DOY: forecast = 273
+  (Jun 1–Feb 28), retrospective = 365.
+- `run_ann_experiment` treats every column except `station` and `year` as
+  a temperature. Drop `lat`, `lon` (and any other extra column) before
+  passing `X`, or the cutoff silently shifts.
 - `run_ann_experiment` takes raw (unscaled) `X`. Scaling and encoding happen
   inside the pipeline via `build_preprocessor`. Do not pass pre-transformed
   data.

@@ -1,17 +1,27 @@
 # Cherry Blossom Project: Current State
-Updated: 2026-10-28
+Updated: 2026-11-02
+
+## CRITICAL: how days are counted (found 2026-10-29)
+- **Temperature day 0 is June 1 of the PREVIOUS year, not Jan 1.** Column `0.0` = June 1 (year-1), `364.0` = May 31 (year). Leap days removed. Source: `data/RAW DATA/data_description.md`, and the data agrees (coldest column = 246, about Feb 2; warmest = 62, about Aug 2).
+- Key indices: Jan 1 = day 214, **Mar 1 = day 273**, earliest bloom (DOY 79, Mar 20) = day 292. Conversion: temperature day = calendar DOY + 213 (non-leap years).
+- `flower_date` is a calendar DOY (Jan 1 = 1). `cutoff_doy` is NOT a calendar DOY: it is the number of days kept, counted from June 1.
+- So **every old "cutoff 60" result used June 1 – July 30 of the previous year** (summer only), not "up to Mar 1". Still a valid forecast, but ~8 months ahead and without any winter or spring temperatures.
+- **New forecast cutoff: `cutoff_doy=273`** keeps days 0–272 = June 1 – Feb 28. The prediction is made on Mar 1, 19 days before the earliest bloom in the data.
+- **The target is FULL BLOOM, confirmed.** `flower_date` equals `somei_full_2020_en_station_names.csv` in 4,814 of 4,814 rows, and equals the first-flowering file (`somei_open`) in 0 rows.
 
 ## Goal
-Predict Somei-Yoshino bloom day-of-year from daily temperatures (82 JMA stations, 1953-2020). Try to match literature values in document `1-s2.0-S1574954122002850-main.pdf`
-Two tracks, reported separately: retrospective (full-year temps) and forecast (cutoff_doy=60).
+Predict Somei-Yoshino full-bloom day-of-year from daily temperatures (82 JMA stations, 1953-2020). Try to match literature values in document `1-s2.0-S1574954122002850-main.pdf`
+Two tracks, reported separately: retrospective (all 365 days, June 1 – May 31) and forecast (`cutoff_doy=273`, June 1 – Feb 28). The old `cutoff_doy=60` (June 1 – July 30) is kept only as a label for past results.
 All progress thusfar on ANN, but want to attempt gradient boosted decision trees (GBDT) and random forest (RF) models later 
 
 ## Data
 - `target_df_20261021.csv`: contains, year, flower date 
-- `merged_cleaned_df_20261021.csv`: 4,814 rows, columns: station, year, 365 temps (`0.0`..`364.0`, Jan 1 = `0.0`), `flower_date`
+- **Starting point for all new runs:** `merged_cleaned_coords_20261029.csv` (+ `.meta.json`), built in notebook 03 section 1. 4,814 rows; columns: `row_id` (index), station, year, lat, lon, 365 temps (`0.0`..`364.0`, day 0 = June 1 of previous year), `flower_date` (full-bloom DOY). Same rows and order as below, so the split is identical (verified).
+- `merged_cleaned_df_20261021.csv`: 4,814 rows, columns: station, year, 365 temps (`0.0`..`364.0`, day 0 = June 1 of previous year), `flower_date`. Input to the file above.
 - Split: train_test_split, random_state=42, 60/20/20 (2888/963/963). Test set is untouched.
 - `station_coords.csv`: lat/lon per station, matched via NOAA ISD (USAF = "47" + obs_ID + "0"), all 82 matched
-- OPEN: target is probably full blossom (range matches the paper's full-blossom set), not first flowering. Unconfirmed.
+- Target: full bloom (confirmed, see top).
+- lat/lon must NOT be passed to `run_ann_experiment` yet: it treats every column except station/year as a temperature.
 - `x_cleaned_cherryblossoms.csv`: input derived from 'target_df_20261021.csv'
 - `y_cleaned_cherryblossoms.csv`: target derived from 'merged_cleaned_df_20261021.csv'
 
@@ -21,17 +31,29 @@ All progress thusfar on ANN, but want to attempt gradient boosted decision trees
 | Full-year | ANN (64,64), alpha 100 | temp only, 5-seed mean | 1.886 |
 | Full-year | same | temp+station, 5-seed mean | 1.605 |
 | Full-year | same | temp+station+year, 5-seed mean | 1.597 |
-| Cutoff 60 | station-mean baseline | no weather | 3.817 |
-| Cutoff 60 | Linear | temp+station | 3.451 |
-| Cutoff 60 | ANN (64,64), alpha 100 | temp+station, seed 42 | 2.944 |
-| Cutoff 60 | ANN (64,64), alpha 10 | temp+station, seed 42 only | 2.485 (NOT confirmed over seeds) |
+| any | station-mean baseline | no weather | 3.817 |
+| Cutoff 60 (Jun 1–Jul 30) | Linear | temp+station | 3.451 |
+| Cutoff 60 (Jun 1–Jul 30) | ANN (64,64), alpha 100 | temp+station, seed 42 | 2.944 |
+| Cutoff 60 (Jun 1–Jul 30) | ANN (64,64), alpha 10 | temp+station, seed 42 only | 2.485 (lucky seed: 5-seed mean is 2.631) |
+| Cutoff 60 (Jun 1–Jul 30) | ANN (128,64), alpha 10 | temp+station, seeds 0-4 | 2.557 ± 0.029 (best 5-seed mean; `top_candidates_5seeds_20261024.csv`) |
+| Cutoff 273 (Jun 1–Feb 28) | ANN, 4 tied: (64,64,64) α100, (128,64) α30, (128,) α30, (64,64) α100 | temp+station, seeds 0-4, best of 30-config grid | 1.927–1.957 (`ann_grid_cutoff273_temp+station_seeds0-4_20261030.csv`) |
+| Cutoff 273 (Jun 1–Feb 28) | ANN, 4 tied: (128,) α30, (64,64,64) α100, (64,) α30, (64,64) α100 | temp, seeds 0-4, best of 30-config grid | 2.225–2.273 (`ann_grid_cutoff273_temp_seeds0-4_20261102.csv`) |
+| Cutoff 273 (Jun 1–Feb 28) | same 4-config comparison as above | adding year to temp+station, paired over top 5 × seeds 0-4 | +0.009 ± 0.086: no effect (`ann_featuresets_gridtop5_cutoff273_seeds0-4_20261030.csv`) |
+
+All results above use per_column_zscore, validation set, split random_state=42. "Full-year" rows have no CSV in `data/OUTPUTS/` (untraceable).
 
 ## Decisions
 - Station is one-hot encoded. It improves MAE by about 0.28 days. Year adds nothing detectable (0.008), so it is excluded.
 - Alpha around 100 mattered far more than per-column vs global scaling.
+- Cutoff 273, each feature set tuned on its own grid: station improves the best MAE by 0.30 days (2.225 → 1.927), about the same as full-year 0.28. Borrowed settings gave 0.36, inflated by (128,64), which needs α100 for temp but was tested at α30.
+- The station effect depends on alpha: paired mean 0.57 days at α1, 0.09 days at α300. Quote it with its settings.
+- Cutoff 273 preferred alpha: one-layer networks α30, (64,64) and (64,64,64) α100, for both feature sets. (128,64) is the exception (α30 with station, α100 without). A pattern from a coarse grid, cause not tested.
 
 ## Known problems / unverified
-- Cutoff-60 grid winners are single-seed. Seed confirmation is pending.
+- Cutoff-60 seed confirmation is done (seeds 0-4, see table). The top 4 are within ~0.07 days of each other: no clear winner.
+- Cutoff 273 top configurations are tied, and were selected on this validation set, so their means are slightly optimistic. (64,) α30 hit `max_iter` in 3 of 5 temp+station runs: not fully converged.
+- The temp-only grid was run by a script executing notebook 03's cells, while the notebook had unsaved edits. Its Part 3 cell still has to be pasted into the notebook. All cutoff-273 CSVs have `working_tree_dirty=True`.
+- `src/run_ann_experiment.py` docstring still says column `0.0` is Jan 1 and cutoff 60 is about Mar 1. Both wrong.
 - Tail errors only measured on the full-year model.
 - The paper's MAE is in z-units. Converted by multiplying by the target SD (11.0 days), about 1.7-1.9 days.
 
@@ -40,8 +62,8 @@ All progress thusfar on ANN, but want to attempt gradient boosted decision trees
 - Linear Regression 2.775 (old 4,921-row split)
 
 ## Next steps
-1. 5-seed confirmation of the cutoff-60 candidates
+1. Add a `temp+latlon` feature label to `run_ann_experiment` and compare it with temp+station at cutoff 273, on its own grid (can 2 numbers replace 82 one-hots?). Finish section 12 of notebook 03 and commit it first. (An earlier feature run with settings borrowed from cutoff 60 is in `ann_featuresets_top5_cutoff273_seeds0-4_20261030.csv`; made from uncommitted notebook code.)
 2. Tail analysis on the winner
-3. Optuna on the cutoff-60 track
+3. Optuna on the cutoff-273 track
 4. GBDT
 5. RF
