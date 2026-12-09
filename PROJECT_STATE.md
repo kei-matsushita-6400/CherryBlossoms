@@ -45,6 +45,8 @@ All results above use per_column_zscore, validation set, split random_state=42. 
 **Cutoff-273 results are now clean and reproducible (2026-11-15).** Notebook 03 section 14 re-ran all three cutoff-273 experiments (375 fits) from commit `540ebc9` with a clean working tree, into `*_clean_20261115.csv`. Every val MAE and iteration count matches the old `working_tree_dirty=True` CSVs exactly (max difference 0.00e+00 days). Cite the `_clean_20261115` files from now on; the old ones are kept for history.
 
 ## Decisions
+- **2026-12-09: v1 final model uses `temp` only (no station).** Reasons: comparable with Masago & Lian (they use no station/coordinate features), simpler, less compute. Cost: about 0.30 days of val MAE (temp+station best 1.927 vs temp best 2.225, cutoff 273, seeds 0-4). The station results below stay as a documented finding.
+- Re-split robustness check (next step) is on the temp-only grid: (128,) α30 vs (64,64,64) α100.
 - Station is one-hot encoded. It improves MAE by about 0.28 days. Year adds nothing detectable (0.008), so it is excluded.
 - Alpha around 100 mattered far more than per-column vs global scaling.
 - Cutoff 273, each feature set tuned on its own grid: station improves the best MAE by 0.30 days (2.225 → 1.927), about the same as full-year 0.28. Borrowed settings gave 0.36, inflated by (128,64), which needs α100 for temp but was tested at α30.
