@@ -1,5 +1,5 @@
 # Cherry Blossom Project: Current State
-Updated: 2026-11-15
+Updated: 2026-12-10
 
 ## CRITICAL: how days are counted (found 2026-10-29)
 - **Temperature day 0 is June 1 of the PREVIOUS year, not Jan 1.** Column `0.0` = June 1 (year-1), `364.0` = May 31 (year). Leap days removed. Source: `data/RAW DATA/data_description.md`, and the data agrees (coldest column = 246, about Feb 2; warmest = 62, about Aug 2).
@@ -46,7 +46,21 @@ All results above use per_column_zscore, validation set, split random_state=42. 
 
 ## Decisions
 - **2026-12-09: v1 final model uses `temp` only (no station).** Reasons: comparable with Masago & Lian (they use no station/coordinate features), simpler, less compute. Cost: about 0.30 days of val MAE (temp+station best 1.927 vs temp best 2.225, cutoff 273, seeds 0-4). The station results below stay as a documented finding.
-- Re-split robustness check (next step) is on the temp-only grid: (128,) α30 vs (64,64,64) α100.
+- **2026-12-10: v1 final model = MLPRegressor (128,) α30, temp only, cutoff 273 (Jun 1–Feb 28), per_column_zscore.** Tied with (64,64,64) α100 on validation; chosen by the one-standard-error rule (simplest model within 1 SE of the best; Hastie, Tibshirani & Friedman, ESL §7.10). Test set still untouched.
+
+### Re-split robustness check (notebook 03 section 15, 2026-12-10)
+MLPRegressor, temp, cutoff 273 (Jun 1–Feb 28), per_column_zscore, seeds 0-4, 5 new train/val splits (rs 0-4, 75/25 of the 3,851-row pool; test rows fixed and untouched) + split 42 as control. File: `ann_resplit_cutoff273_temp_2configs_seeds0-4_20261210.csv` (clean, commit 2d01aa3). Control: split 42 reproduces the clean grid exactly. The earlier `_20261209.csv` was run from uncommitted code (dirty); the clean run matches it exactly.
+
+| | (128,) α30 | (64,64,64) α100 |
+|---|---|---|
+| Mean val MAE over 5 splits | 2.317 | 2.296 |
+| Seed SD (mean within split) | 0.042 | 0.070 |
+| Split SD (SD of 5 split means) | 0.073 | 0.054 |
+
+- Paired difference (3-layer − 1-layer): mean −0.021, SD 0.087, SE 0.039, positive in 1 of 5 splits. **No detectable difference** (about 0.5 SE). Pre-registered rule (switch if 3-layer wins by > 0.05 with consistent sign): not met.
+- Your prediction 1 (seeds vary more than splits): wrong for (128,), right for (64,64,64). The 1-layer net fits nearly the same function for every seed, so data split dominates; the 3-layer net's seed matters more.
+- Your prediction 2 (1-layer narrower seed spread in all 5 splits): held in 3 of 5. The 3-layer net is mostly as stable but occasionally gets a bad seed (split 2 seed 3: val 2.596, train 1.583 vs ~1.2–1.3 for its other seeds), i.e. a worse optimum, not overfitting. Not investigated further (would need many more seeds).
+- Further reading: ESL §7.10 (one-SE rule); Bouthillier et al. 2021, "Accounting for Variance in Machine Learning Benchmarks" (split vs init variance).
 - Station is one-hot encoded. It improves MAE by about 0.28 days. Year adds nothing detectable (0.008), so it is excluded.
 - Alpha around 100 mattered far more than per-column vs global scaling.
 - Cutoff 273, each feature set tuned on its own grid: station improves the best MAE by 0.30 days (2.225 → 1.927), about the same as full-year 0.28. Borrowed settings gave 0.36, inflated by (128,64), which needs α100 for temp but was tested at α30.
@@ -69,8 +83,8 @@ All results above use per_column_zscore, validation set, split random_state=42. 
 ## Next steps
 **Decision 2026-11-15: freeze the ANN and ship a v1.** Further architecture/alpha/seed tuning works below the 0.05-day noise floor. Plan:
 1. ~~Clean-up for reproducibility~~ (done 2026-11-15)
-2. Robustness: 5 train/val re-splits (test rows fixed and untouched) on (128,) α30 and (64,64,64) α100. Your prediction (2026-11-15): the MAE will vary more between splits for the deeper architecture.
-3. Choose the final model; evaluate the test set once (your call).
+2. ~~Robustness: train/val re-splits~~ (done 2026-12-10, see "Re-split robustness check" below)
+3. ~~Choose the final model~~ → **(128,) α30, temp only.** Next: evaluate the test set once (your call).
 4. Per-station test errors (feeds the map).
 5. Summary notebook. 6. Website with a map of Japan. GBDT/RF = v2.
 Before going public: check JMA data redistribution terms; don't commit the NetCDF.
