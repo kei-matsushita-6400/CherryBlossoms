@@ -9,6 +9,30 @@ Updated: 2026-12-10
 - **New forecast cutoff: `cutoff_doy=273`** keeps days 0–272 = June 1 – Feb 28. The prediction is made on Mar 1, 19 days before the earliest bloom in the data.
 - **The target is FULL BLOOM, confirmed.** `flower_date` equals `somei_full_2020_en_station_names.csv` in 4,814 of 4,814 rows, and equals the first-flowering file (`somei_open`) in 0 rows.
 
+## Handoff: notebook 03 → notebook 04 (2026-12-10)
+
+**What notebook 03 achieved**
+1. One traceable starting table (`merged_cleaned_coords_20261029.csv` + `.meta.json`) and a provenance system: every result row records date, commit, dirty flag, data file, split, track, settings, seed.
+2. Found and fixed the day-count error (day 0 = June 1 of the previous year), which defined the forecast track: cutoff 273 (Jun 1–Feb 28).
+3. Found the big levers: weather vs no weather (station-mean baseline 3.82 → ~2.2 days), L2 alpha (α1 → α30–100 is worth ~1.5–2 days), station one-hot (~0.30 days; not used in v1). Year and architecture: no detectable effect.
+4. Architecture × alpha grids (5 architectures × 6 alphas × 5 seeds) for temp and temp+station; all cutoff-273 results reproduced exactly from a clean commit (section 14).
+5. Re-split robustness check (section 15): 1-layer and 3-layer nets tied over 5 train/val splits; one-SE rule picks the 1-layer net.
+
+**The frozen v1 model:** MLPRegressor, hidden_layer_sizes=(128,), alpha=30, features `temp`, cutoff_doy=273 (Jun 1–Feb 28), normalization `per_column_zscore`, learning_rate_init=0.0005, max_iter=1000, relu. Validation MAE 2.225 ± 0.025 days (seeds 0-4, split rs=42); 2.317 averaged over 5 other train/val splits. **Test set: untouched.**
+
+**Notebook 04 goals:** (1) visualize model performance, (2) map model results over Japan, (3) understand what the model fits (SHAP?).
+
+**Notebook 04 started 2026-12-10: `notebooks/04_ANN_results.ipynb`.** Section 1 = v1 vs Masago & Lian Table 2 (full blossom) as a 3-panel dot plot (MAE, RMSE, R²). Two blanks left for me in 1.3 (z-units → days). Sections 2–4 are placeholders.
+- Paper Table 2, full blossom, converted with target SD 10.97 days (ddof=0, all 4,814 rows): RF MAE 1.92 / RMSE 2.65 / R² 0.940; ANN 1.86 / 2.42 / 0.951; GBDT 1.73 / 2.26 / 0.955. (RMSE = √MSE × SD, not MSE × SD.)
+- v1 (forecast, val): split 42 MAE 2.225 / RMSE 2.931 / R² 0.925; 5 re-splits 2.317 / 3.053 / 0.917.
+- **Not like-for-like:** paper is retrospective (365 days); the paper never states which rows Table 2 scored (no train/test split described). Table 2 GBDT gives RMSE ≈ 2.26 days but their Table 3 says 1.48 → the two tables were likely computed on different rows (Table 3 probably includes training rows).
+- Next: run the retrospective twin of v1 (same model, cutoff 365 = Jun 1–May 31, seeds 0–4, split 42), logged to a new CSV, to separate "track" from "model" in the gap.
+
+**Decisions to make at the start of notebook 04 (before any code)**
+- **Test set.** Goals 1–2 eventually need test-set predictions, which are evaluated exactly once. Decide first: train the final model on train only (2,888 rows) or train+val (3,851)? One seed, or the average of seeds 0-4? Until then, build every plot on **validation** predictions, then swap in test once.
+- **Map caveat.** The split is random over station-years, so each station has only ~12 test rows (963 / 82). A per-station MAE from 12 rows has an SE of roughly 0.5 days: show n per station, and don't over-read single stations.
+- **SHAP caveat.** 273 inputs are strongly correlated neighbouring days. Per-day SHAP values spread credit across neighbours and can be unstable; KernelSHAP on 273 features is also slow. Start with **permutation importance on grouped blocks** (e.g. weeks or months) on validation; SHAP on grouped features is a possible second step. Sanity-check against phenology (winter chilling, late-winter forcing).
+
 ## Goal
 Predict Somei-Yoshino full-bloom day-of-year from daily temperatures (82 JMA stations, 1953-2020). Try to match literature values in document `1-s2.0-S1574954122002850-main.pdf`
 Two tracks, reported separately: retrospective (all 365 days, June 1 – May 31) and forecast (`cutoff_doy=273`, June 1 – Feb 28). The old `cutoff_doy=60` (June 1 – July 30) is kept only as a label for past results.
@@ -48,6 +72,12 @@ All results above use per_column_zscore, validation set, split random_state=42. 
 - **2026-12-09: v1 final model uses `temp` only (no station).** Reasons: comparable with Masago & Lian (they use no station/coordinate features), simpler, less compute. Cost: about 0.30 days of val MAE (temp+station best 1.927 vs temp best 2.225, cutoff 273, seeds 0-4). The station results below stay as a documented finding.
 - **2026-12-10: v1 final model = MLPRegressor (128,) α30, temp only, cutoff 273 (Jun 1–Feb 28), per_column_zscore.** Tied with (64,64,64) α100 on validation; chosen by the one-standard-error rule (simplest model within 1 SE of the best; Hastie, Tibshirani & Friedman, ESL §7.10). Test set still untouched.
 
+- Station is one-hot encoded. It improves MAE by about 0.28 days. Year adds nothing detectable (0.008), so it is excluded.
+- Alpha around 100 mattered far more than per-column vs global scaling.
+- Cutoff 273, each feature set tuned on its own grid: station improves the best MAE by 0.30 days (2.225 → 1.927), about the same as full-year 0.28. Borrowed settings gave 0.36, inflated by (128,64), which needs α100 for temp but was tested at α30.
+- The station effect depends on alpha: paired mean 0.57 days at α1, 0.09 days at α300. Quote it with its settings.
+- Cutoff 273 preferred alpha: one-layer networks α30, (64,64) and (64,64,64) α100, for both feature sets. (128,64) is the exception (α30 with station, α100 without). A pattern from a coarse grid, cause not tested.
+
 ### Re-split robustness check (notebook 03 section 15, 2026-12-10)
 MLPRegressor, temp, cutoff 273 (Jun 1–Feb 28), per_column_zscore, seeds 0-4, 5 new train/val splits (rs 0-4, 75/25 of the 3,851-row pool; test rows fixed and untouched) + split 42 as control. File: `ann_resplit_cutoff273_temp_2configs_seeds0-4_20261210.csv` (clean, commit 2d01aa3). Control: split 42 reproduces the clean grid exactly. The earlier `_20261209.csv` was run from uncommitted code (dirty); the clean run matches it exactly.
 
@@ -57,15 +87,10 @@ MLPRegressor, temp, cutoff 273 (Jun 1–Feb 28), per_column_zscore, seeds 0-4, 5
 | Seed SD (mean within split) | 0.042 | 0.070 |
 | Split SD (SD of 5 split means) | 0.073 | 0.054 |
 
-- Paired difference (3-layer − 1-layer): mean −0.021, SD 0.087, SE 0.039, positive in 1 of 5 splits. **No detectable difference** (about 0.5 SE). Pre-registered rule (switch if 3-layer wins by > 0.05 with consistent sign): not met.
-- Your prediction 1 (seeds vary more than splits): wrong for (128,), right for (64,64,64). The 1-layer net fits nearly the same function for every seed, so data split dominates; the 3-layer net's seed matters more.
+- Paired difference (3-layer − 1-layer): mean −0.021, SD 0.087, SE 0.039 (95% interval about −0.13 to +0.09, t with 4 df), positive in 1 of 5 splits. **No detectable difference** (about 0.5 SE). Pre-registered rule (switch if 3-layer wins by > 0.05 with consistent sign): not met.
+- Your prediction 1 (seeds vary more than splits): wrong for (128,), right for (64,64,64). Seeds give the 1-layer net similarly *performing* solutions (similar val MAE; not shown to be the same function), so the data split dominates; the 3-layer net's seed matters more. Split SD comes from only 5 split means: rough.
 - Your prediction 2 (1-layer narrower seed spread in all 5 splits): held in 3 of 5. The 3-layer net is mostly as stable but occasionally gets a bad seed (split 2 seed 3: val 2.596, train 1.583 vs ~1.2–1.3 for its other seeds), i.e. a worse optimum, not overfitting. Not investigated further (would need many more seeds).
-- Further reading: ESL §7.10 (one-SE rule); Bouthillier et al. 2021, "Accounting for Variance in Machine Learning Benchmarks" (split vs init variance).
-- Station is one-hot encoded. It improves MAE by about 0.28 days. Year adds nothing detectable (0.008), so it is excluded.
-- Alpha around 100 mattered far more than per-column vs global scaling.
-- Cutoff 273, each feature set tuned on its own grid: station improves the best MAE by 0.30 days (2.225 → 1.927), about the same as full-year 0.28. Borrowed settings gave 0.36, inflated by (128,64), which needs α100 for temp but was tested at α30.
-- The station effect depends on alpha: paired mean 0.57 days at α1, 0.09 days at α300. Quote it with its settings.
-- Cutoff 273 preferred alpha: one-layer networks α30, (64,64) and (64,64,64) α100, for both feature sets. (128,64) is the exception (α30 with station, α100 without). A pattern from a coarse grid, cause not tested.
+- **To read later:** ESL §7.10 (one-SE rule); Bouthillier et al. 2021, "Accounting for Variance in Machine Learning Benchmarks" (split vs init variance).
 
 ## Known problems / unverified
 - Cutoff-60 seed confirmation is done (seeds 0-4, see table). The top 4 are within ~0.07 days of each other: no clear winner.
@@ -83,7 +108,7 @@ MLPRegressor, temp, cutoff 273 (Jun 1–Feb 28), per_column_zscore, seeds 0-4, 5
 ## Next steps
 **Decision 2026-11-15: freeze the ANN and ship a v1.** Further architecture/alpha/seed tuning works below the 0.05-day noise floor. Plan:
 1. ~~Clean-up for reproducibility~~ (done 2026-11-15)
-2. ~~Robustness: train/val re-splits~~ (done 2026-12-10, see "Re-split robustness check" below)
+2. ~~Robustness: train/val re-splits~~ (done 2026-12-10, see "Re-split robustness check" above)
 3. ~~Choose the final model~~ → **(128,) α30, temp only.** Next: evaluate the test set once (your call).
 4. Per-station test errors (feeds the map).
 5. Summary notebook. 6. Website with a map of Japan. GBDT/RF = v2.
